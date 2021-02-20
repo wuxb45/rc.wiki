@@ -13,12 +13,12 @@ The rootfs can boot using the host linux kernel (/boot/vmlinuz-linux and initram
 
 # Obtain a minimal config file
 
-* Boot the VM, setup network so you can easily transfer files or install new packages.
+* Boot the VM, setup network (a simple DHCP suffices) so you can easily transfer files or install new packages.
 The following steps should be done inside the VM.
 
-* Download a recent linux package. git is too slow so a xz package at https://mirrors.edge.kernel.org/pub/linux/kernel/ is the most convenient.
-This kernel version don't need be the one you're about to use/debug.
-We only use it to generate a good config file with it.
+* Download a recent linux src package. Git-clone is too slow so an xz package at https://mirrors.edge.kernel.org/pub/linux/kernel/ is the preferred.
+This kernel version don't have to be the one you're about to use or debug.
+We only use it to generate a good config file for use in this VM.
 
 * Unpack and enter the kernel code directory.
 Now, download the Archlinux linux config from https://github.com/archlinux/svntogit-packages/tree/packages/linux/trunk,
@@ -28,15 +28,15 @@ save the config file as ".config".
 
 * `make localyesconfig` This removes the currently unused modules to save time and space, and set to build all loaded modules into the kernel, so we won't need to load modules with the debugging kernel.
 
-* Copy the .config file and transfer it to the host for future use. This config file should be good even if you change kernel versions in the future.
+*  Transfer the .config file to the host for future use. This config file should be good even if you change kernel versions in the future.
 
 # Compile the Linux kernel for debugging
 
-* On the host, copy the .config file to the kernel source code that you're going to build.
+* On the host, copy the .config file to the kernel source code directory that you're about to build.
 
 * `make olddefconfig` This can be omitted. But it's recommended to use it when you switch to different kernel versions.
 
-* `make all` This will create vmlinux and bzImage. We will need both to boot the VM and do debugging.
+* `make all` This will create vmlinux and bzImage. We will need both of them for booting the VM and debugging.
 
 * During the build process, you may find a few modules are still created (e.g., XEN). It's ok to ignore them. You can also clean them by manually disabling those modules with `make menuconfig`
 
@@ -52,8 +52,9 @@ Make a few changes to the qemu commands:
 Now, when the qemu starts, you can attach to it from another shell (better use a .gdbinit)
 * gdb> target remote localhost:1234
 * sym PATH_TO_vmlinux
-* b function name
+* b vfs_read
 * c
+* ...
 
 # scripts
 
@@ -83,10 +84,15 @@ rm cow.qcow2
 qemu-img create -f qcow2 -b arch.qcow2 -F qcow2  cow.qcow2
 ```
 
-## start a regular VM (the `linux` package in the vm must be up-to-date with the host's `linux`)
+## start a regular VM
+
+Note: the `linux` package in the vm must be up-to-date with that on the host.
+If not, mount the rootfs and upgrade manually.
+
 ```
 nohup \
-qemu-system-x86_64 -cpu host -accel kvm -smp 2 -m 8G \
+qemu-system-x86_64 \
+  -cpu host -accel kvm -smp 2 -m 8G \
   -drive file=cow.qcow2,cache=none,if=virtio \
   -nic user,hostfwd=tcp::9122-:22 \
   -serial  telnet:localhost:9111,server,nowait \
