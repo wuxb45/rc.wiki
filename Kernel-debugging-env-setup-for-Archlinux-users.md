@@ -54,3 +54,65 @@ Now, when the qemu starts, you can attach to it from another shell (better use a
 * sym PATH_TO_vmlinux
 * b function name
 * c
+
+# scripts
+
+## mount the rootfs for maintenance
+```
+sudo modprobe nbd
+sudo qemu-nbd -c /dev/nbd0 cow.qcow2
+sudo mount /dev/nbd0 /mnt
+sudo arch-chroot /mnt
+sudo sync
+```
+## unmount the rootfs
+```
+sudo sync
+sudo umount /mnt
+sudo qemu-nbd -d /dev/nbd0
+```
+
+## commit the COW image to the original (after successful maintenance)
+```
+qemu-img commit cow.qcow2
+```
+
+## discard changes in cow.qcow2 (since last commit)
+```
+rm cow.qcow2
+qemu-img create -f qcow2 -b arch.qcow2 -F qcow2  cow.qcow2
+```
+
+## start a regular VM (the `linux` package in the vm must be up-to-date with the host's `linux`)
+```
+nohup \
+qemu-system-x86_64 -cpu host -accel kvm -smp 2 -m 8G \
+  -drive file=cow.qcow2,cache=none,if=virtio \
+  -nic user,hostfwd=tcp::9122-:22 \
+  -serial  telnet:localhost:9111,server,nowait \
+  -monitor telnet:localhost:9112,server,nowait \
+  -kernel /boot/vmlinuz-linux -initrd /boot/initramfs-linux-fallback.img \
+  -append 'root=/dev/vda console=ttyS0 quiet loglevel=3 audit=0' \
+  -nographic &>/dev/null &
+#
+```
+
+* To connect to the console: `telnet localhost 9111`
+* To connect to the qemu monitor: `telnet localhost 9112`
+* To login over ssh if network is already setup: `ssh localhost -p 9122`
+
+## start a VM for debugging
+```
+nohup \
+qemu-system-x86_64 \
+  -s -S \
+  -cpu host -accel kvm -smp 1 -m 1G \
+  -drive file=cow.qcow2,cache=none,if=virtio \
+  -nic user,hostfwd=tcp::9122-:22 \
+  -serial  telnet:localhost:9111,server,nowait \
+  -monitor telnet:localhost:9112,server,nowait \
+  -kernel ${PATH_TO_bzImage} \
+  -append 'root=/dev/vda console=ttyS0 quiet nokaslr loglevel=3 audit=0' \
+  -nographic &>/dev/null &
+#
+```
