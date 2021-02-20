@@ -122,6 +122,23 @@ qemu-system-x86_64 \
   -nographic &>/dev/null &
 #
 ```
+# PM emulation
+
+Enable PMEM and DAX (And also select file systems that you want to debug)
+```
+	Device Drivers ---> 
+		{*} NVDIMM (Non-Volatile Memory Device) Support --->
+			<*>   PMEM: Persistent memory block device support
+			<*>   BLK: Block data window (aperture) device support
+	Processor type and features --->
+		[*] Support non-standard NVDIMMs and ADR protected memory
+	File systems --->
+		[*] Direct Access (DAX) support
+```
+
+Build the kernel and boot with qemu: `-m 20G`  ... `-append 'memmap=4G!16G'`.
+the `memmap` can be specified multiple times. The example marks the memory from 16G to 16+4G as persistent.
+
 
 # References
 Enable PM support and emulate pmem
