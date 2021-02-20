@@ -122,3 +122,7 @@ qemu-system-x86_64 \
   -nographic &>/dev/null &
 #
 ```
+
+# References
+Enable PM support and emulate pmem
+https://pmem.io/2016/02/22/pm-emulation.html
